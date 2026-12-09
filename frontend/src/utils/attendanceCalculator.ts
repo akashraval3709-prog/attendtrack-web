@@ -86,6 +86,7 @@ export interface DailyReportItemDetail {
   presentCount: number;
   absentCount: number;
   isItemHoliday: boolean;
+  durationMinutes: number;
 }
 
 export interface DailyReportRow {
@@ -385,7 +386,10 @@ export function computeSectionSummary(
   };
 }
 
-function buildEntryDetails(entries: Record<string, DailyEntry>): DailyReportItemDetail[] {
+function buildEntryDetails(
+  entries: Record<string, DailyEntry>,
+  itemDurationMap: Map<string, number>
+): DailyReportItemDetail[] {
   return Object.values(entries)
     .filter((e) => e.present_count > 0 || e.absent_count > 0 || e.is_item_holiday)
     .map((e) => ({
@@ -395,6 +399,8 @@ function buildEntryDetails(entries: Record<string, DailyEntry>): DailyReportItem
       presentCount: e.present_count,
       absentCount: e.absent_count,
       isItemHoliday: e.is_item_holiday,
+      durationMinutes:
+        e.category === 'FIXED_TASK' ? itemDurationMap.get(e.item_id) ?? 0 : 0,
     }))
     .sort((a, b) => a.category.localeCompare(b.category) || a.itemName.localeCompare(b.itemName));
 }
@@ -500,7 +506,7 @@ export function generatePeriodReport(
       taskPresent: taskP,
       taskAbsent: taskA,
       taskLearnedMinutes,
-      itemDetails: log.is_holiday ? [] : buildEntryDetails(log.entries),
+      itemDetails: log.is_holiday ? [] : buildEntryDetails(log.entries, itemDurationMap),
     };
   });
 
@@ -522,6 +528,24 @@ export function generatePeriodReport(
     overallPercent: overallTotal === 0 ? 0 : (overallPresent * 100) / overallTotal,
     dailyRows,
   };
+}
+
+export function generateDailyReport(
+  dateKey: string,
+  items: TrackableItem[],
+  allLogs: DailyLog[],
+  targetPercent: number,
+  todayKey: string = formatDateKey(new Date())
+): PeriodReport {
+  return generatePeriodReport(
+    formatDisplayDate(dateKey),
+    dateKey,
+    dateKey,
+    items,
+    allLogs,
+    targetPercent,
+    todayKey
+  );
 }
 
 export function generateWeeklyReport(

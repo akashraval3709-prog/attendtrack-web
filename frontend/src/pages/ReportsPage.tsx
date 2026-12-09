@@ -6,10 +6,14 @@ import {
   ChevronRight,
   Download,
   FileText,
+  Flame,
+  GraduationCap,
+  ListTodo,
   Palmtree,
   Share2,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import type { TrackableCategory } from '../types';
 import {
   addDays,
   formatDateKey,
@@ -17,6 +21,7 @@ import {
   formatHoursLabel,
   formatPercent,
   formatTimeRange,
+  generateDailyReport,
   generateMonthlyReport,
   generateWeeklyReport,
   type SectionSummary,
@@ -25,14 +30,15 @@ import {
   buildWhatsAppSummary,
   downloadCsvReport,
   downloadPdfReport,
+  type ExportReportMode,
 } from '../utils/reportExporter';
-
-type ReportMode = 'Weekly' | 'Monthly';
 
 export function ReportsPage() {
   const { user, trackables, dailyLogs, todayKey, setSelectedDateKey, showToast } = useApp();
   const navigate = useNavigate();
-  const [mode, setMode] = useState<ReportMode>('Weekly');
+  const [section, setSection] = useState<TrackableCategory>('LECTURE');
+  const [mode, setMode] = useState<ExportReportMode>('Weekly');
+  const [dayAnchor, setDayAnchor] = useState(() => formatDateKey(new Date()));
   const [weekAnchor, setWeekAnchor] = useState(() => formatDateKey(new Date()));
   const [monthCursor, setMonthCursor] = useState(() => {
     const now = new Date();
@@ -40,8 +46,12 @@ export function ReportsPage() {
   });
 
   const target = user?.target_percent ?? 75;
+  const isLecture = section === 'LECTURE';
 
   const report = useMemo(() => {
+    if (mode === 'Daily') {
+      return generateDailyReport(dayAnchor, trackables, dailyLogs, target, todayKey);
+    }
     if (mode === 'Weekly') {
       return generateWeeklyReport(weekAnchor, trackables, dailyLogs, target, todayKey);
     }
@@ -53,9 +63,35 @@ export function ReportsPage() {
       target,
       todayKey
     );
-  }, [mode, weekAnchor, monthCursor, trackables, dailyLogs, target, todayKey]);
+  }, [mode, dayAnchor, weekAnchor, monthCursor, trackables, dailyLogs, target, todayKey]);
+
+  const activeSummary = isLecture ? report.lecturesSummary : report.fixedTasksSummary;
+
+  const sectionDailyRows = useMemo(
+    () =>
+      report.dailyRows
+        .filter(
+          (row) =>
+            row.isWholeDayHoliday ||
+            row.itemDetails.some((item) => item.category === section)
+        )
+        .map((row) => ({
+          ...row,
+          sectionItems: row.itemDetails.filter((item) => item.category === section),
+        })),
+    [report.dailyRows, section]
+  );
+
+  const sectionHolidayCount = useMemo(
+    () => sectionDailyRows.filter((r) => r.isWholeDayHoliday).length,
+    [sectionDailyRows]
+  );
 
   const shiftPeriod = (dir: -1 | 1) => {
+    if (mode === 'Daily') {
+      setDayAnchor((prev) => addDays(prev, dir));
+      return;
+    }
     if (mode === 'Weekly') {
       setWeekAnchor((prev) => addDays(prev, dir * 7));
       return;
@@ -67,11 +103,11 @@ export function ReportsPage() {
   };
 
   const handleWhatsAppShare = async () => {
-    const text = buildWhatsAppSummary(mode, user?.display_name ?? '', report);
+    const text = buildWhatsAppSummary(mode, user?.display_name ?? '', report, section);
     if (navigator.share) {
       try {
         await navigator.share({
-          title: `AttendTrack ${mode} Report`,
+          title: `AttendTrack ${mode} ${isLecture ? 'Lectures' : 'Fixed Tasks'} Report`,
           text,
         });
         return;
@@ -89,25 +125,55 @@ export function ReportsPage() {
 
   return (
     <div className="space-y-4">
-      {/* Mode Switch */}
+      {/* Section Switcher: College Lectures vs Fixed Tasks (Never Mixed) */}
       <div className="grid grid-cols-2 gap-2 bg-white p-1.5 rounded-2xl border border-slate-200/80 shadow-sm">
-        {(['Weekly', 'Monthly'] as const).map((m) => (
+        <button
+          type="button"
+          onClick={() => setSection('LECTURE')}
+          className={`min-h-[44px] px-3 rounded-xl font-semibold text-sm flex items-center justify-center gap-1.5 transition ${
+            isLecture
+              ? 'bg-[#4F46E5] text-white shadow-xs'
+              : 'text-[#475569] hover:bg-slate-50'
+          }`}
+        >
+          <GraduationCap className="w-4 h-4 shrink-0" />
+          <span className="truncate">College Lectures</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setSection('FIXED_TASK')}
+          className={`min-h-[44px] px-3 rounded-xl font-semibold text-sm flex items-center justify-center gap-1.5 transition ${
+            !isLecture
+              ? 'bg-teal-600 text-white shadow-xs'
+              : 'text-[#475569] hover:bg-slate-50'
+          }`}
+        >
+          <ListTodo className="w-4 h-4 shrink-0" />
+          <span className="truncate">Fixed Tasks</span>
+        </button>
+      </div>
+
+      {/* Period Mode Switch: Daily / Weekly / Monthly */}
+      <div className="grid grid-cols-3 gap-1.5 bg-white p-1.5 rounded-2xl border border-slate-200/80 shadow-sm">
+        {(['Daily', 'Weekly', 'Monthly'] as const).map((m) => (
           <button
             key={m}
             type="button"
             onClick={() => setMode(m)}
-            className={`min-h-[44px] rounded-xl font-semibold text-sm transition ${
+            className={`min-h-[40px] rounded-xl font-semibold text-xs sm:text-sm transition ${
               mode === m
-                ? 'bg-[#4F46E5] text-white shadow-xs'
+                ? isLecture
+                  ? 'bg-indigo-100 text-[#4F46E5] font-bold'
+                  : 'bg-teal-100 text-teal-800 font-bold'
                 : 'text-[#475569] hover:bg-slate-50'
             }`}
           >
-            {m} Report
+            {m}
           </button>
         ))}
       </div>
 
-      {/* Period Navigator + Quick Stats + Export */}
+      {/* Period Navigator + Isolated Section Stats + Export */}
       <section className="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-4 space-y-4">
         <div className="flex items-center justify-between gap-2">
           <button
@@ -124,7 +190,13 @@ export function ReportsPage() {
               {report.title}
             </h2>
             <p className="text-xs text-[#475569] mt-0.5">
-              Overall <strong className="text-[#4F46E5]">{formatPercent(report.overallPercent)}</strong>
+              {isLecture ? 'Lectures' : 'Fixed Tasks'}:{' '}
+              <strong className={isLecture ? 'text-[#4F46E5]' : 'text-teal-700'}>
+                {formatPercent(activeSummary.presentPercent)}
+              </strong>
+              {!isLecture && activeSummary.totalLearnedMinutes > 0 && (
+                <span> • {formatHoursLabel(activeSummary.totalLearnedMinutes)} learned</span>
+              )}
             </p>
           </div>
 
@@ -138,31 +210,63 @@ export function ReportsPage() {
           </button>
         </div>
 
-        {/* 4 Summary Tiles */}
+        {mode === 'Daily' && (
+          <div className="flex items-center gap-2">
+            <input
+              type="date"
+              value={dayAnchor}
+              onChange={(e) => {
+                if (e.target.value) setDayAnchor(e.target.value);
+              }}
+              aria-label="Pick report date"
+              className="flex-1 min-w-0 min-h-[42px] rounded-xl border border-slate-200 px-3 py-1.5 text-base text-[#0F172A] bg-slate-50 focus:outline-none focus:ring-2 focus:ring-[#4F46E5]"
+            />
+            {dayAnchor !== todayKey && (
+              <button
+                type="button"
+                onClick={() => setDayAnchor(todayKey)}
+                className={`min-h-[42px] px-3.5 rounded-xl text-white font-semibold text-xs sm:text-sm shrink-0 ${
+                  isLecture ? 'bg-[#4F46E5]' : 'bg-teal-600'
+                }`}
+              >
+                Today
+              </button>
+            )}
+          </div>
+        )}
+
+        {/* 4 Summary Tiles for Selected Section Only */}
         <div className="grid grid-cols-4 gap-1.5 text-center">
           <div className="rounded-xl bg-slate-50 border border-slate-100 py-2 px-1">
             <p className="text-[10px] font-medium text-[#475569]">Days</p>
-            <p className="text-sm font-bold text-[#0F172A]">{report.loggedDays}</p>
+            <p className="text-sm font-bold text-[#0F172A]">{sectionDailyRows.length}</p>
           </div>
           <div className="rounded-xl bg-amber-50 border border-amber-100 py-2 px-1">
             <p className="text-[10px] font-medium text-amber-700">Holidays</p>
-            <p className="text-sm font-bold text-amber-700">{report.holidayDays}</p>
+            <p className="text-sm font-bold text-amber-700">{sectionHolidayCount}</p>
           </div>
-          <div className="rounded-xl bg-indigo-50 border border-indigo-100 py-2 px-1">
-            <p className="text-[10px] font-medium text-[#4F46E5]">Lectures</p>
-            <p className="text-sm font-bold text-[#4F46E5]">
-              {Math.round(report.lecturesSummary.presentPercent)}%
+          <div className="rounded-xl bg-green-50 border border-green-100 py-2 px-1">
+            <p className="text-[10px] font-medium text-[#16A34A]">
+              {isLecture ? 'Present' : 'Done'}
             </p>
+            <p className="text-sm font-bold text-[#16A34A]">{activeSummary.presentCount}</p>
           </div>
-          <div className="rounded-xl bg-teal-50 border border-teal-100 py-2 px-1">
-            <p className="text-[10px] font-medium text-teal-700">Tasks</p>
-            <p className="text-sm font-bold text-teal-700">
-              {Math.round(report.fixedTasksSummary.presentPercent)}%
-            </p>
-          </div>
+          {isLecture ? (
+            <div className="rounded-xl bg-red-50 border border-red-100 py-2 px-1">
+              <p className="text-[10px] font-medium text-[#DC2626]">Absent</p>
+              <p className="text-sm font-bold text-[#DC2626]">{activeSummary.absentCount}</p>
+            </div>
+          ) : (
+            <div className="rounded-xl bg-teal-50 border border-teal-100 py-2 px-1">
+              <p className="text-[10px] font-medium text-teal-700">Hours</p>
+              <p className="text-sm font-bold text-teal-800 truncate">
+                {formatHoursLabel(activeSummary.totalLearnedMinutes)}
+              </p>
+            </div>
+          )}
         </div>
 
-        {/* Export / Share Buttons */}
+        {/* Export / Share Buttons (Section Specific) */}
         <div className="grid grid-cols-3 gap-2">
           <button
             type="button"
@@ -175,7 +279,7 @@ export function ReportsPage() {
           <button
             type="button"
             onClick={() => {
-              downloadCsvReport(mode, report);
+              downloadCsvReport(mode, report, section);
               showToast('CSV downloaded.', 'success');
             }}
             className="min-h-[44px] px-2 rounded-xl bg-slate-50 text-[#0F172A] border border-slate-200 font-semibold text-xs sm:text-sm flex items-center justify-center gap-1.5 hover:bg-slate-100"
@@ -186,10 +290,12 @@ export function ReportsPage() {
           <button
             type="button"
             onClick={() => {
-              downloadPdfReport(mode, user?.display_name ?? '', report);
+              downloadPdfReport(mode, user?.display_name ?? '', report, section);
               showToast('PDF downloaded.', 'success');
             }}
-            className="min-h-[44px] px-2 rounded-xl bg-[#4F46E5] text-white font-semibold text-xs sm:text-sm flex items-center justify-center gap-1.5 hover:bg-indigo-700"
+            className={`min-h-[44px] px-2 rounded-xl text-white font-semibold text-xs sm:text-sm flex items-center justify-center gap-1.5 ${
+              isLecture ? 'bg-[#4F46E5] hover:bg-indigo-700' : 'bg-teal-600 hover:bg-teal-700'
+            }`}
           >
             <FileText className="w-4 h-4 shrink-0" />
             <span className="truncate">PDF</span>
@@ -197,29 +303,35 @@ export function ReportsPage() {
         </div>
       </section>
 
-      {/* Separated Section Cards */}
-      <ReportSectionCard title="College Lectures Breakdown" summary={report.lecturesSummary} />
-      <ReportSectionCard title="Fixed Tasks Breakdown" summary={report.fixedTasksSummary} />
+      {/* Isolated Section Breakdown Card */}
+      <ReportSectionCard
+        title={isLecture ? 'College Lectures Breakdown' : 'Fixed Tasks Breakdown'}
+        section={section}
+        summary={activeSummary}
+      />
 
-      {/* Detailed Daily Log History */}
+      {/* Isolated Saved Daily Log for Selected Section */}
       <section className="space-y-2.5">
         <div className="flex items-center justify-between gap-2 px-0.5">
-          <div className="flex items-center gap-2">
-            <CalendarCheck2 className="w-4 h-4 text-[#4F46E5]" />
-            <h3 className="font-bold text-base text-[#0F172A]">
-              Saved Daily Log ({report.dailyRows.length})
+          <div className="flex items-center gap-2 min-w-0">
+            <CalendarCheck2
+              className={`w-4 h-4 shrink-0 ${isLecture ? 'text-[#4F46E5]' : 'text-teal-700'}`}
+            />
+            <h3 className="font-bold text-base text-[#0F172A] truncate">
+              {isLecture ? 'Lectures Log' : 'Fixed Tasks Log'} ({sectionDailyRows.length})
             </h3>
           </div>
-          <span className="text-xs text-[#475569]">Tap a day to edit</span>
+          <span className="text-xs text-[#475569] shrink-0">Tap a day to edit</span>
         </div>
 
-        {report.dailyRows.length === 0 ? (
+        {sectionDailyRows.length === 0 ? (
           <div className="bg-white rounded-2xl border border-dashed border-slate-300 p-5 text-center text-sm text-[#475569]">
-            No daily entries recorded in this {mode.toLowerCase()} period.
+            No {isLecture ? 'college lecture' : 'fixed task'} logs in this {mode.toLowerCase()}{' '}
+            period.
           </div>
         ) : (
           <div className="space-y-2.5">
-            {report.dailyRows.slice().reverse().map((row) => (
+            {sectionDailyRows.slice().reverse().map((row) => (
               <button
                 key={row.dateKey}
                 type="button"
@@ -233,13 +345,13 @@ export function ReportsPage() {
                     : 'bg-white border-slate-200/80 shadow-sm hover:border-indigo-200'
                 }`}
               >
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="min-w-0">
-                    <p className="font-bold text-sm text-[#0F172A] truncate">
+                    <p className="font-bold text-sm text-[#0F172A]">
                       {formatDisplayDate(row.dateKey)}
                     </p>
                     {row.isWholeDayHoliday && (
-                      <p className="text-xs text-amber-800 truncate mt-0.5">
+                      <p className="text-xs text-amber-800 mt-0.5">
                         {row.holidayReason || (row.isAutoSunday ? 'Sunday' : 'Holiday')}
                       </p>
                     )}
@@ -250,29 +362,37 @@ export function ReportsPage() {
                       <Palmtree className="w-3.5 h-3.5" />
                       <span>HOLIDAY</span>
                     </span>
+                  ) : isLecture ? (
+                    <span className="px-2.5 py-1 rounded-lg bg-indigo-50 text-xs font-semibold text-[#475569] shrink-0">
+                      Lectures <strong className="text-[#16A34A]">{row.lecturePresent}P</strong> /{' '}
+                      <strong className="text-[#DC2626]">{row.lectureAbsent}A</strong>
+                    </span>
                   ) : (
-                    <div className="text-right text-xs font-medium text-[#475569] shrink-0">
-                      <span className="px-2 py-0.5 rounded-md bg-slate-100">
-                        Lec <strong className="text-[#16A34A]">{row.lecturePresent}P</strong>/
-                        <strong className="text-[#DC2626]">{row.lectureAbsent}A</strong>
-                        {' • '}
-                        Task <strong className="text-[#16A34A]">{row.taskPresent}P</strong>/
-                        <strong className="text-[#DC2626]">{row.taskAbsent}A</strong>
-                        {row.taskLearnedMinutes > 0
-                          ? ` • ${formatHoursLabel(row.taskLearnedMinutes)}`
-                          : ''}
-                      </span>
-                    </div>
+                    <span className="px-2.5 py-1 rounded-lg bg-teal-50 text-xs font-semibold text-teal-900 shrink-0">
+                      <strong className="text-[#16A34A]">{row.taskPresent} Done</strong>
+                      {row.taskAbsent > 0 && (
+                        <>
+                          {' • '}
+                          <strong className="text-[#DC2626]">{row.taskAbsent} Missed</strong>
+                        </>
+                      )}
+                      {row.taskLearnedMinutes > 0 && (
+                        <span className="text-teal-700 font-bold">
+                          {' • '}
+                          {formatHoursLabel(row.taskLearnedMinutes)}
+                        </span>
+                      )}
+                    </span>
                   )}
                 </div>
 
-                {/* Per-subject and per-task details for that exact day */}
-                {!row.isWholeDayHoliday && row.itemDetails.length > 0 && (
+                {/* Only show items belonging to the currently selected section */}
+                {!row.isWholeDayHoliday && row.sectionItems.length > 0 && (
                   <div className="mt-2.5 pt-2.5 border-t border-slate-100 flex flex-wrap gap-1.5">
-                    {row.itemDetails.map((item) => (
+                    {row.sectionItems.map((item) => (
                       <span
                         key={`${row.dateKey}_${item.itemId}`}
-                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium border ${
+                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium border max-w-full ${
                           item.isItemHoliday
                             ? 'bg-amber-50 text-amber-800 border-amber-200'
                             : item.absentCount > 0 && item.presentCount === 0
@@ -280,13 +400,17 @@ export function ReportsPage() {
                             : 'bg-green-50 text-[#16A34A] border-green-200'
                         }`}
                       >
-                        <span className="font-semibold">{item.itemName}:</span>
-                        <span>
+                        <span className="font-semibold break-words">{item.itemName}:</span>
+                        <span className="shrink-0">
                           {item.isItemHoliday
                             ? 'Holiday'
                             : item.category === 'FIXED_TASK'
                             ? item.presentCount > 0
-                              ? 'Done'
+                              ? `Done${
+                                  item.durationMinutes > 0
+                                    ? ` (${formatHoursLabel(item.durationMinutes)})`
+                                    : ''
+                                }`
                               : 'Missed'
                             : `${item.presentCount}P/${item.absentCount}A`}
                         </span>
@@ -305,17 +429,21 @@ export function ReportsPage() {
 
 function ReportSectionCard({
   title,
+  section,
   summary,
 }: {
   title: string;
+  section: TrackableCategory;
   summary: SectionSummary;
 }) {
+  const isLecture = section === 'LECTURE';
+
   return (
     <section className="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-4 space-y-3">
-      <div className="flex items-center justify-between gap-2">
-        <h3 className="font-bold text-base text-[#0F172A] truncate">{title}</h3>
-        <span className="text-xs font-semibold text-[#475569] shrink-0">
-          {summary.totalLearnedMinutes > 0
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="font-bold text-base text-[#0F172A]">{title}</h3>
+        <span className="text-xs font-semibold text-[#475569]">
+          {!isLecture && summary.totalLearnedMinutes > 0
             ? `${formatHoursLabel(summary.totalLearnedMinutes)} learned • Total: ${summary.totalHeld}`
             : `Total: ${summary.totalHeld}`}
         </span>
@@ -323,13 +451,17 @@ function ReportSectionCard({
 
       <div className="grid grid-cols-2 gap-2.5">
         <div className="rounded-xl bg-green-50 border border-green-200 p-2.5">
-          <p className="text-xs font-semibold text-[#16A34A]">Present</p>
+          <p className="text-xs font-semibold text-[#16A34A]">
+            {isLecture ? 'Present' : 'Done / Learned'}
+          </p>
           <p className="text-base font-bold text-[#16A34A]">
             {summary.presentCount} ({formatPercent(summary.presentPercent)})
           </p>
         </div>
         <div className="rounded-xl bg-red-50 border border-red-200 p-2.5">
-          <p className="text-xs font-semibold text-[#DC2626]">Absent</p>
+          <p className="text-xs font-semibold text-[#DC2626]">
+            {isLecture ? 'Absent' : 'Missed'}
+          </p>
           <p className="text-base font-bold text-[#DC2626]">
             {summary.absentCount} ({formatPercent(summary.absentPercent)})
           </p>
@@ -337,33 +469,46 @@ function ReportSectionCard({
       </div>
 
       {summary.items.length === 0 ? (
-        <p className="text-xs text-[#475569]">No items recorded in this section.</p>
+        <p className="text-xs text-[#475569]">
+          No {isLecture ? 'subjects' : 'fixed tasks'} recorded in this period.
+        </p>
       ) : (
         <div className="space-y-2 pt-1">
           {summary.items.map((stat) => (
             <div
               key={stat.item.id}
-              className="rounded-xl bg-slate-50/80 border border-slate-100 p-2.5 space-y-1.5"
+              className="rounded-xl bg-slate-50/80 border border-slate-100 p-3 space-y-2"
             >
-              <div className="flex items-center justify-between gap-2 text-sm">
+              <div className="flex flex-wrap items-start justify-between gap-2 text-sm">
                 <div className="min-w-0 flex-1">
-                  <span className="font-semibold text-[#0F172A] truncate block">
+                  <span className="font-semibold text-[#0F172A] break-words block">
                     {stat.item.name}
                   </span>
-                  {stat.durationMinutesPerDay > 0 && (
-                    <span className="text-[11px] text-teal-700 font-medium block truncate">
-                      {formatTimeRange(stat.item.start_time, stat.item.end_time)} •{' '}
-                      {formatHoursLabel(stat.totalLearnedMinutes)} learned
-                    </span>
-                  )}
+                  {!isLecture &&
+                    (stat.durationMinutesPerDay > 0 || stat.currentStreak > 0) && (
+                      <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                        {stat.durationMinutesPerDay > 0 && (
+                          <span className="text-[11px] text-teal-700 font-medium">
+                            {formatTimeRange(stat.item.start_time, stat.item.end_time)} •{' '}
+                            <strong>{formatHoursLabel(stat.totalLearnedMinutes)}</strong> learned
+                          </span>
+                        )}
+                        {stat.currentStreak > 0 && (
+                          <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-orange-50 text-orange-700 text-[10px] font-bold">
+                            <Flame className="w-3 h-3" />
+                            <span>{stat.currentStreak}d</span>
+                          </span>
+                        )}
+                      </div>
+                    )}
                 </div>
                 <span className="text-xs shrink-0">
                   <strong className="text-[#16A34A]">
-                    P:{stat.presentCount} ({formatPercent(stat.presentPercent)})
+                    {isLecture ? 'P' : 'Done'}:{stat.presentCount} ({formatPercent(stat.presentPercent)})
                   </strong>{' '}
                   •{' '}
                   <strong className="text-[#DC2626]">
-                    A:{stat.absentCount} ({formatPercent(stat.absentPercent)})
+                    {isLecture ? 'A' : 'Missed'}:{stat.absentCount} ({formatPercent(stat.absentPercent)})
                   </strong>
                 </span>
               </div>

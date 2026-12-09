@@ -7,6 +7,7 @@ import {
   formatHoursLabel,
   formatTime12h,
   formatTimeRange,
+  generateDailyReport,
   generateMonthlyReport,
   generateWeeklyReport,
   isEffectiveHolidayLog,
@@ -356,5 +357,12 @@ describe('attendanceCalculator', () => {
     expect(morningStat.currentStreak).toBe(0);
     expect(morningStat.bestStreak).toBe(1);
     expect(morningStat.totalLearnedMinutes).toBe(60);
+
+    const daily = generateDailyReport('2026-12-03', [eveningTask, morningTask], logs, 75, '2026-12-09');
+    expect(daily.loggedDays).toBe(1);
+    expect(daily.fixedTasksSummary.presentCount).toBe(1);
+    expect(daily.fixedTasksSummary.absentCount).toBe(1);
+    expect(daily.dailyRows[0].taskLearnedMinutes).toBe(90);
+    expect(daily.dailyRows[0].itemDetails.find((d) => d.itemId === '11')?.durationMinutes).toBe(90);
   });
 });
