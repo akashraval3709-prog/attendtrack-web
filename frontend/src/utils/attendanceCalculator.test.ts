@@ -253,10 +253,13 @@ describe('attendanceCalculator', () => {
 
   it('computes fixed task duration hours, schedule sorting, streaks, and total learned hours', () => {
     expect(computeDurationMinutes('19:00', '20:30')).toBe(90);
-    expect(computeDurationMinutes('20:30', '19:00')).toBe(0);
+    expect(computeDurationMinutes('23:00', '00:00')).toBe(60);
+    expect(computeDurationMinutes('22:30', '00:30')).toBe(120);
+    expect(computeDurationMinutes('20:00', '20:00')).toBe(0);
     expect(formatHoursLabel(90)).toBe('1.5 hr');
     expect(formatHoursLabel(60)).toBe('1 hr');
     expect(formatTime12h('19:00')).toBe('7:00 PM');
+    expect(formatTime12h('00:00')).toBe('12:00 AM');
     expect(formatTimeRange('07:00', '08:30')).toBe('7:00 AM – 8:30 AM');
 
     const eveningTask: TrackableItem = {

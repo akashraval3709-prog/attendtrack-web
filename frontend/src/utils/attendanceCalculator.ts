@@ -41,8 +41,8 @@ export function parseTimeToMinutes(timeStr?: string): number | null {
 export function computeDurationMinutes(startTime?: string, endTime?: string): number {
   const start = parseTimeToMinutes(startTime);
   const end = parseTimeToMinutes(endTime);
-  if (start === null || end === null || end <= start) return 0;
-  return end - start;
+  if (start === null || end === null || start === end) return 0;
+  return end > start ? end - start : 1440 - start + end;
 }
 
 export function formatHoursLabel(minutes: number): string {

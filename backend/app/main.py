@@ -312,10 +312,10 @@ def update_trackable(
             if next_start and next_end:
                 sh, sm = (int(x) for x in next_start.split(":"))
                 eh, em = (int(x) for x in next_end.split(":"))
-                if (eh * 60 + em) <= (sh * 60 + sm):
+                if (eh * 60 + em) == (sh * 60 + sm):
                     raise HTTPException(
                         status_code=400,
-                        detail="End time must be after start time.",
+                        detail="Start time and end time cannot be the same.",
                     )
             item.start_time = next_start
             item.end_time = next_end

@@ -68,11 +68,26 @@ def test_multi_user_isolation_and_crud():
                 "name": "Bad Time",
                 "category": "FIXED_TASK",
                 "code_or_tag": "",
-                "start_time": "21:00",
+                "start_time": "20:00",
                 "end_time": "20:00",
             },
         )
         assert bad_task.status_code == 422
+
+        midnight_task = client.post(
+            "/api/trackables",
+            headers=h1,
+            json={
+                "name": "Midnight Reasoning",
+                "category": "FIXED_TASK",
+                "code_or_tag": "",
+                "start_time": "23:00",
+                "end_time": "00:00",
+            },
+        )
+        assert midnight_task.status_code == 201
+        assert midnight_task.json()["start_time"] == "23:00"
+        assert midnight_task.json()["end_time"] == "00:00"
 
         upd_task = client.patch(
             f"/api/trackables/{task_id}",

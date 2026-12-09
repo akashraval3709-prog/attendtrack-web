@@ -101,8 +101,8 @@ class TrackableCreateRequest(BaseModel):
         if bool(self.start_time) != bool(self.end_time):
             raise ValueError("Provide both start_time and end_time, or leave both empty.")
         if self.start_time and self.end_time:
-            if _to_minutes(self.end_time) <= _to_minutes(self.start_time):
-                raise ValueError("End time must be after start time.")
+            if _to_minutes(self.end_time) == _to_minutes(self.start_time):
+                raise ValueError("Start time and end time cannot be the same.")
         return self
 
 

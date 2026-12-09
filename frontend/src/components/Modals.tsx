@@ -54,8 +54,10 @@ export function TrackableModal({
     isFixedTask && startTime && endTime
       ? computeDurationMinutes(startTime, endTime)
       : 0;
-  const hasInvalidTimeOrder =
+  const hasSameTime =
     isFixedTask && Boolean(startTime) && Boolean(endTime) && durationMinutes <= 0;
+  const isOvernight =
+    isFixedTask && Boolean(startTime) && Boolean(endTime) && endTime < startTime;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -65,8 +67,8 @@ export function TrackableModal({
       showToast('Please select both Start Time and End Time (or clear both).', 'error');
       return;
     }
-    if (hasInvalidTimeOrder) {
-      showToast('End Time must be after Start Time.', 'error');
+    if (hasSameTime) {
+      showToast('Start time and End time cannot be the same.', 'error');
       return;
     }
     setSubmitting(true);
@@ -218,13 +220,14 @@ export function TrackableModal({
 
               {durationMinutes > 0 && (
                 <p className="text-xs font-semibold text-teal-800 bg-white/80 rounded-xl px-3 py-1.5 border border-teal-200/70">
-                  {formatTimeRange(startTime, endTime)} •{' '}
+                  {formatTimeRange(startTime, endTime)}
+                  {isOvernight ? ' (next day)' : ''} •{' '}
                   <strong>{formatHoursLabel(durationMinutes)}</strong> / day
                 </p>
               )}
-              {hasInvalidTimeOrder && (
+              {hasSameTime && (
                 <p className="text-xs font-semibold text-[#DC2626]">
-                  End time must be after Start time.
+                  Start time and End time cannot be the same.
                 </p>
               )}
               {hasPartialTime && (
@@ -245,7 +248,7 @@ export function TrackableModal({
             </button>
             <button
               type="submit"
-              disabled={submitting || !name.trim() || hasPartialTime || hasInvalidTimeOrder}
+              disabled={submitting || !name.trim() || hasPartialTime || hasSameTime}
               className={`flex-1 min-h-[44px] rounded-xl text-white font-semibold disabled:opacity-50 ${
                 isFixedTask
                   ? 'bg-teal-600 hover:bg-teal-700'
