@@ -94,8 +94,20 @@ interface AppContextValue {
   login: (email: string, password: string) => Promise<void>;
   signup: (displayName: string, email: string, password: string) => Promise<void>;
   logout: () => void;
-  addTrackable: (name: string, category: TrackableCategory, codeOrTag: string) => Promise<void>;
-  editTrackable: (item: TrackableItem, name: string, codeOrTag: string) => Promise<void>;
+  addTrackable: (
+    name: string,
+    category: TrackableCategory,
+    codeOrTag: string,
+    startTime?: string,
+    endTime?: string
+  ) => Promise<void>;
+  editTrackable: (
+    item: TrackableItem,
+    name: string,
+    codeOrTag: string,
+    startTime?: string,
+    endTime?: string
+  ) => Promise<void>;
   toggleArchiveTrackable: (item: TrackableItem) => Promise<void>;
   deleteTrackable: (item: TrackableItem) => Promise<void>;
   toggleWholeDayHoliday: (isHoliday: boolean, reason?: string) => Promise<void>;
@@ -240,6 +252,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setTrackables(cached.trackables);
         setDailyLogs(cached.dailyLogs);
         setPendingSyncCount(loadOutbox(cached.user.id).length);
+        // Render cached UI immediately instead of blocking behind Render cold-start wake-up
+        setIsLoadingSession(false);
       }
 
       if (!navigator.onLine) {
@@ -248,6 +262,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }
 
       try {
+        if (cached) setIsSyncing(true);
         const me = await api.getMe();
         setUser(me);
         setPendingSyncCount(loadOutbox(me.id).length);
@@ -258,8 +273,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           setUser(null);
           setTrackables([]);
           setDailyLogs([]);
+          if (cached) {
+            showToast('Session expired. Please log in again.', 'error');
+          }
         }
       } finally {
+        setIsSyncing(false);
         setIsLoadingSession(false);
       }
     };
@@ -323,14 +342,22 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const addTrackable = async (
     name: string,
     category: TrackableCategory,
-    codeOrTag: string
+    codeOrTag: string,
+    startTime = '',
+    endTime = ''
   ) => {
     if (!user) return;
     if (!navigator.onLine) {
       showToast('Connect to internet to add a new subject or fixed task.', 'error');
       return;
     }
-    const created = await api.createTrackable(name, category, codeOrTag);
+    const created = await api.createTrackable(
+      name,
+      category,
+      codeOrTag,
+      category === 'FIXED_TASK' ? startTime : '',
+      category === 'FIXED_TASK' ? endTime : ''
+    );
     const next = [...trackables, created];
     setTrackables(next);
     saveCache(user.id, { user, trackables: next, dailyLogs });
@@ -340,13 +367,25 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const editTrackable = async (
     item: TrackableItem,
     name: string,
-    codeOrTag: string
+    codeOrTag: string,
+    startTime = '',
+    endTime = ''
   ) => {
     if (!user) return;
-    const updated = await api.updateTrackable(item.id, {
+    const payload: {
+      name: string;
+      code_or_tag: string;
+      start_time?: string;
+      end_time?: string;
+    } = {
       name,
       code_or_tag: codeOrTag,
-    });
+    };
+    if (item.category === 'FIXED_TASK') {
+      payload.start_time = startTime;
+      payload.end_time = endTime;
+    }
+    const updated = await api.updateTrackable(item.id, payload);
     const next = trackables.map((t) => (t.id === item.id ? updated : t));
     setTrackables(next);
     saveCache(user.id, { user, trackables: next, dailyLogs });

@@ -6,7 +6,7 @@ from fastapi import Depends, FastAPI, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
-from sqlalchemy import select
+from sqlalchemy import inspect, select, text
 from sqlalchemy.orm import Session, selectinload
 
 from .auth import (
@@ -35,9 +35,27 @@ from .schemas import (
 )
 
 
+def _ensure_trackable_time_columns() -> None:
+    """Safely add start_time / end_time columns on existing databases (TiDB/MySQL/SQLite)."""
+    inspector = inspect(engine)
+    if not inspector.has_table("trackables"):
+        return
+    existing_cols = {col["name"] for col in inspector.get_columns("trackables")}
+    with engine.begin() as conn:
+        if "start_time" not in existing_cols:
+            conn.execute(
+                text("ALTER TABLE trackables ADD COLUMN start_time VARCHAR(5) NOT NULL DEFAULT ''")
+            )
+        if "end_time" not in existing_cols:
+            conn.execute(
+                text("ALTER TABLE trackables ADD COLUMN end_time VARCHAR(5) NOT NULL DEFAULT ''")
+            )
+
+
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     Base.metadata.create_all(bind=engine)
+    _ensure_trackable_time_columns()
     yield
 
 
@@ -70,6 +88,8 @@ def _trackable_to_response(item: Trackable) -> TrackableResponse:
         name=item.name,
         category=item.category,  # type: ignore[arg-type]
         code_or_tag=item.code_or_tag,
+        start_time=item.start_time or "",
+        end_time=item.end_time or "",
         is_active=item.is_active,
         created_at=item.created_at,
         updated_at=item.updated_at,
@@ -243,6 +263,8 @@ def create_trackable(
         name=payload.name.strip(),
         category=payload.category,
         code_or_tag=payload.code_or_tag.strip(),
+        start_time=payload.start_time,
+        end_time=payload.end_time,
         is_active=True,
         created_at=now,
         updated_at=now,
@@ -275,6 +297,28 @@ def update_trackable(
         item.name = cleaned
     if payload.code_or_tag is not None:
         item.code_or_tag = payload.code_or_tag.strip()
+    if payload.start_time is not None or payload.end_time is not None:
+        if item.category != "FIXED_TASK":
+            item.start_time = ""
+            item.end_time = ""
+        else:
+            next_start = payload.start_time if payload.start_time is not None else item.start_time
+            next_end = payload.end_time if payload.end_time is not None else item.end_time
+            if bool(next_start) != bool(next_end):
+                raise HTTPException(
+                    status_code=400,
+                    detail="Provide both start_time and end_time, or leave both empty.",
+                )
+            if next_start and next_end:
+                sh, sm = (int(x) for x in next_start.split(":"))
+                eh, em = (int(x) for x in next_end.split(":"))
+                if (eh * 60 + em) <= (sh * 60 + sm):
+                    raise HTTPException(
+                        status_code=400,
+                        detail="End time must be after start time.",
+                    )
+            item.start_time = next_start
+            item.end_time = next_end
     if payload.is_active is not None:
         item.is_active = payload.is_active
     item.updated_at = utc_now()

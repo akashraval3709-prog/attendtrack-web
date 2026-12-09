@@ -1,7 +1,12 @@
 import { useEffect, useState } from 'react';
-import { LogOut, X } from 'lucide-react';
+import { Clock, LogOut, X } from 'lucide-react';
 import type { TrackableCategory, TrackableItem } from '../types';
 import { useApp } from '../context/AppContext';
+import {
+  computeDurationMinutes,
+  formatHoursLabel,
+  formatTimeRange,
+} from '../utils/attendanceCalculator';
 
 interface TrackableModalProps {
   isOpen: boolean;
@@ -19,6 +24,8 @@ export function TrackableModal({
   const { addTrackable, editTrackable, showToast } = useApp();
   const [name, setName] = useState('');
   const [codeOrTag, setCodeOrTag] = useState('');
+  const [startTime, setStartTime] = useState('');
+  const [endTime, setEndTime] = useState('');
   const [category, setCategory] = useState<TrackableCategory>(initialCategory);
   const [submitting, setSubmitting] = useState(false);
 
@@ -27,26 +34,49 @@ export function TrackableModal({
     if (editingItem) {
       setName(editingItem.name);
       setCodeOrTag(editingItem.code_or_tag);
+      setStartTime(editingItem.start_time ?? '');
+      setEndTime(editingItem.end_time ?? '');
       setCategory(editingItem.category);
     } else {
       setName('');
       setCodeOrTag('');
+      setStartTime('');
+      setEndTime('');
       setCategory(initialCategory);
     }
   }, [isOpen, editingItem, initialCategory]);
 
   if (!isOpen) return null;
 
+  const isFixedTask = category === 'FIXED_TASK';
+  const hasPartialTime = isFixedTask && (Boolean(startTime) !== Boolean(endTime));
+  const durationMinutes =
+    isFixedTask && startTime && endTime
+      ? computeDurationMinutes(startTime, endTime)
+      : 0;
+  const hasInvalidTimeOrder =
+    isFixedTask && Boolean(startTime) && Boolean(endTime) && durationMinutes <= 0;
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const trimmed = name.trim();
     if (!trimmed) return;
+    if (hasPartialTime) {
+      showToast('Please select both Start Time and End Time (or clear both).', 'error');
+      return;
+    }
+    if (hasInvalidTimeOrder) {
+      showToast('End Time must be after Start Time.', 'error');
+      return;
+    }
     setSubmitting(true);
     try {
+      const nextStart = isFixedTask ? startTime : '';
+      const nextEnd = isFixedTask ? endTime : '';
       if (editingItem) {
-        await editTrackable(editingItem, trimmed, codeOrTag.trim());
+        await editTrackable(editingItem, trimmed, codeOrTag.trim(), nextStart, nextEnd);
       } else {
-        await addTrackable(trimmed, category, codeOrTag.trim());
+        await addTrackable(trimmed, category, codeOrTag.trim(), nextStart, nextEnd);
       }
       onClose();
     } catch (err) {
@@ -140,6 +170,71 @@ export function TrackableModal({
             />
           </div>
 
+          {isFixedTask && (
+            <div className="rounded-2xl bg-teal-50/70 border border-teal-200/80 p-3.5 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-bold text-teal-800 flex items-center gap-1.5">
+                  <Clock className="w-3.5 h-3.5" />
+                  <span>Daily Fixed Schedule (Start &amp; End Time)</span>
+                </span>
+                {(startTime || endTime) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStartTime('');
+                      setEndTime('');
+                    }}
+                    className="text-xs font-semibold text-teal-700 hover:underline"
+                  >
+                    Clear
+                  </button>
+                )}
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <div className="min-w-0">
+                  <label className="block text-xs font-medium text-[#475569] mb-1">
+                    Start Time
+                  </label>
+                  <input
+                    type="time"
+                    value={startTime}
+                    onChange={(e) => setStartTime(e.target.value)}
+                    className="w-full min-h-[44px] rounded-xl border border-teal-200 bg-white px-2.5 py-2 text-base text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-teal-600"
+                  />
+                </div>
+                <div className="min-w-0">
+                  <label className="block text-xs font-medium text-[#475569] mb-1">
+                    End Time
+                  </label>
+                  <input
+                    type="time"
+                    value={endTime}
+                    onChange={(e) => setEndTime(e.target.value)}
+                    className="w-full min-h-[44px] rounded-xl border border-teal-200 bg-white px-2.5 py-2 text-base text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-teal-600"
+                  />
+                </div>
+              </div>
+
+              {durationMinutes > 0 && (
+                <p className="text-xs font-semibold text-teal-800 bg-white/80 rounded-xl px-3 py-1.5 border border-teal-200/70">
+                  {formatTimeRange(startTime, endTime)} •{' '}
+                  <strong>{formatHoursLabel(durationMinutes)}</strong> / day
+                </p>
+              )}
+              {hasInvalidTimeOrder && (
+                <p className="text-xs font-semibold text-[#DC2626]">
+                  End time must be after Start time.
+                </p>
+              )}
+              {hasPartialTime && (
+                <p className="text-xs font-medium text-amber-800">
+                  Select both Start and End time to calculate hours.
+                </p>
+              )}
+            </div>
+          )}
+
           <div className="flex gap-3 pt-1">
             <button
               type="button"
@@ -150,8 +245,12 @@ export function TrackableModal({
             </button>
             <button
               type="submit"
-              disabled={submitting || !name.trim()}
-              className="flex-1 min-h-[44px] rounded-xl bg-[#4F46E5] text-white font-semibold hover:bg-indigo-700 disabled:opacity-50"
+              disabled={submitting || !name.trim() || hasPartialTime || hasInvalidTimeOrder}
+              className={`flex-1 min-h-[44px] rounded-xl text-white font-semibold disabled:opacity-50 ${
+                isFixedTask
+                  ? 'bg-teal-600 hover:bg-teal-700'
+                  : 'bg-[#4F46E5] hover:bg-indigo-700'
+              }`}
             >
               {submitting ? 'Saving...' : 'Save'}
             </button>

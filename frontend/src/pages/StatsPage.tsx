@@ -2,18 +2,23 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
+  Clock,
+  Flame,
   GraduationCap,
   ListTodo,
   Minus,
   Plus,
   Target,
+  Timer,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import type { TrackableCategory } from '../types';
 import {
   computeSectionSummary,
   computeTargetMargins,
+  formatHoursLabel,
   formatPercent,
+  formatTimeRange,
 } from '../utils/attendanceCalculator';
 
 type GoalFilter = 'ALL' | 'BELOW' | 'ON_TRACK';
@@ -128,7 +133,11 @@ export function StatsPage() {
             <p className="text-sm font-bold text-[#0F172A] mt-0.5">
               {formatPercent(taskSummary.presentPercent)}{' '}
               <span className="text-xs font-normal text-[#475569]">
-                ({taskSummary.presentCount}/{taskSummary.totalHeld})
+                ({taskSummary.presentCount}/{taskSummary.totalHeld}
+                {taskSummary.totalLearnedMinutes > 0
+                  ? ` • ${formatHoursLabel(taskSummary.totalLearnedMinutes)}`
+                  : ''}
+                )
               </span>
             </p>
           </div>
@@ -301,6 +310,31 @@ export function StatsPage() {
           <span>Holiday Marks: {activeSummary.holidayMarks}</span>
         </div>
 
+        {section === 'FIXED_TASK' &&
+          (activeSummary.totalScheduledMinutesPerDay > 0 ||
+            activeSummary.totalLearnedMinutes > 0) && (
+            <div className="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100">
+              <div className="rounded-xl bg-teal-50/80 border border-teal-100 px-3 py-2">
+                <p className="text-[11px] font-semibold text-teal-700 flex items-center gap-1">
+                  <Clock className="w-3 h-3" />
+                  <span>Daily Fixed Time</span>
+                </p>
+                <p className="text-sm font-bold text-teal-900 mt-0.5">
+                  {formatHoursLabel(activeSummary.totalScheduledMinutesPerDay)} / day
+                </p>
+              </div>
+              <div className="rounded-xl bg-indigo-50/80 border border-indigo-100 px-3 py-2">
+                <p className="text-[11px] font-semibold text-[#4F46E5] flex items-center gap-1">
+                  <Timer className="w-3 h-3" />
+                  <span>Total Learned</span>
+                </p>
+                <p className="text-sm font-bold text-[#0F172A] mt-0.5">
+                  {formatHoursLabel(activeSummary.totalLearnedMinutes)}
+                </p>
+              </div>
+            </div>
+          )}
+
         {/* Goal Status Filter Chips (Track Below-Goal vs On-Track subjects) */}
         {trackedItems.length > 0 && (
           <div className="grid grid-cols-3 gap-1.5 pt-2 border-t border-slate-100">
@@ -386,6 +420,36 @@ export function StatsPage() {
                         </span>
                       )}
                     </div>
+                    {section === 'FIXED_TASK' &&
+                      (stat.durationMinutesPerDay > 0 ||
+                        stat.currentStreak > 0 ||
+                        stat.bestStreak > 0 ||
+                        stat.totalLearnedMinutes > 0) && (
+                        <div className="flex items-center flex-wrap gap-1.5 mt-1.5">
+                          {stat.durationMinutesPerDay > 0 && (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-teal-50 text-teal-800 text-[11px] font-semibold">
+                              <Clock className="w-3 h-3" />
+                              <span>
+                                {formatTimeRange(stat.item.start_time, stat.item.end_time)} (
+                                {formatHoursLabel(stat.durationMinutesPerDay)})
+                              </span>
+                            </span>
+                          )}
+                          {stat.totalLearnedMinutes > 0 && (
+                            <span className="px-2 py-0.5 rounded-md bg-indigo-50 text-[#4F46E5] text-[11px] font-bold">
+                              {formatHoursLabel(stat.totalLearnedMinutes)} learned
+                            </span>
+                          )}
+                          {(stat.currentStreak > 0 || stat.bestStreak > 0) && (
+                            <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-md bg-orange-50 text-orange-700 text-[11px] font-bold">
+                              <Flame className="w-3 h-3" />
+                              <span>
+                                {stat.currentStreak}d streak (Best {stat.bestStreak}d)
+                              </span>
+                            </span>
+                          )}
+                        </div>
+                      )}
                   </div>
                   <span
                     className={`px-2.5 py-1 rounded-xl text-sm font-bold shrink-0 ${

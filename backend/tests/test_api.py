@@ -48,10 +48,40 @@ def test_multi_user_isolation_and_crud():
         task = client.post(
             "/api/trackables",
             headers=h1,
-            json={"name": "CMAT Quant", "category": "FIXED_TASK", "code_or_tag": "CMAT"},
+            json={
+                "name": "CMAT Quant",
+                "category": "FIXED_TASK",
+                "code_or_tag": "CMAT",
+                "start_time": "19:00",
+                "end_time": "20:30",
+            },
         )
         assert task.status_code == 201
+        assert task.json()["start_time"] == "19:00"
+        assert task.json()["end_time"] == "20:30"
         task_id = task.json()["id"]
+
+        bad_task = client.post(
+            "/api/trackables",
+            headers=h1,
+            json={
+                "name": "Bad Time",
+                "category": "FIXED_TASK",
+                "code_or_tag": "",
+                "start_time": "21:00",
+                "end_time": "20:00",
+            },
+        )
+        assert bad_task.status_code == 422
+
+        upd_task = client.patch(
+            f"/api/trackables/{task_id}",
+            headers=h1,
+            json={"start_time": "18:00", "end_time": "20:00"},
+        )
+        assert upd_task.status_code == 200
+        assert upd_task.json()["start_time"] == "18:00"
+        assert upd_task.json()["end_time"] == "20:00"
 
         put_res = client.put(
             "/api/daily-logs/2026-12-08",

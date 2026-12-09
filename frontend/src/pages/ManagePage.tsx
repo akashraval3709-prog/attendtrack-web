@@ -1,16 +1,24 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   Archive,
   ArchiveRestore,
+  Clock,
   GraduationCap,
   ListTodo,
   Pencil,
   Plus,
+  Timer,
   Trash2,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import type { TrackableCategory, TrackableItem } from '../types';
 import { TrackableModal } from '../components/Modals';
+import {
+  computeDurationMinutes,
+  formatHoursLabel,
+  formatTimeRange,
+  sortFixedTasksBySchedule,
+} from '../utils/attendanceCalculator';
 
 export function ManagePage() {
   const { trackables, toggleArchiveTrackable, deleteTrackable } = useApp();
@@ -19,7 +27,19 @@ export function ManagePage() {
   const [editingItem, setEditingItem] = useState<TrackableItem | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<TrackableItem | null>(null);
 
-  const itemsInTab = trackables.filter((t) => t.category === tab);
+  const itemsInTab = useMemo(() => {
+    const filtered = trackables.filter((t) => t.category === tab);
+    return tab === 'FIXED_TASK' ? sortFixedTasksBySchedule(filtered) : filtered;
+  }, [trackables, tab]);
+
+  const activeFixedStats = useMemo(() => {
+    const activeTasks = trackables.filter((t) => t.category === 'FIXED_TASK' && t.is_active);
+    const totalMinutes = activeTasks.reduce(
+      (sum, t) => sum + computeDurationMinutes(t.start_time, t.end_time),
+      0
+    );
+    return { count: activeTasks.length, totalMinutes };
+  }, [trackables]);
 
   return (
     <div className="space-y-4">
@@ -66,6 +86,30 @@ export function ManagePage() {
         <span>{tab === 'LECTURE' ? 'Add College Subject' : 'Add Fixed Task'}</span>
       </button>
 
+      {tab === 'FIXED_TASK' && activeFixedStats.count > 0 && (
+        <div className="bg-teal-50/90 border border-teal-200 rounded-2xl p-3.5 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-teal-600 text-white flex items-center justify-center shrink-0">
+              <Timer className="w-4 h-4" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-xs font-semibold text-teal-800 truncate">
+                Daily Fixed Learning Schedule
+              </p>
+              <p className="text-xs text-teal-700 truncate">
+                {activeFixedStats.count} active {activeFixedStats.count === 1 ? 'task' : 'tasks'}
+              </p>
+            </div>
+          </div>
+          <div className="text-right shrink-0">
+            <p className="text-base font-extrabold text-teal-900">
+              {formatHoursLabel(activeFixedStats.totalMinutes)}
+            </p>
+            <p className="text-[11px] font-medium text-teal-700">per day total</p>
+          </div>
+        </div>
+      )}
+
       {itemsInTab.length === 0 ? (
         <div className="bg-white rounded-2xl border border-dashed border-slate-300 p-6 text-center">
           <h3 className="font-semibold text-[#0F172A]">
@@ -85,7 +129,7 @@ export function ManagePage() {
               className="bg-white rounded-2xl shadow-sm border border-slate-200/70 p-4 flex items-center justify-between gap-2"
             >
               <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2">
+                <div className="flex items-center flex-wrap gap-1.5">
                   <h4 className="font-semibold text-base text-[#0F172A] truncate">
                     {item.name}
                   </h4>
@@ -95,8 +139,30 @@ export function ManagePage() {
                     </span>
                   )}
                 </div>
-                {item.code_or_tag && (
-                  <p className="text-xs text-[#475569] truncate mt-0.5">{item.code_or_tag}</p>
+                {(item.code_or_tag ||
+                  (item.category === 'FIXED_TASK' &&
+                    computeDurationMinutes(item.start_time, item.end_time) > 0)) && (
+                  <div className="flex items-center flex-wrap gap-1.5 mt-1">
+                    {item.code_or_tag && (
+                      <span className="px-2 py-0.5 rounded-md bg-slate-100 text-[#475569] text-[11px] font-semibold">
+                        {item.code_or_tag}
+                      </span>
+                    )}
+                    {item.category === 'FIXED_TASK' &&
+                      computeDurationMinutes(item.start_time, item.end_time) > 0 && (
+                        <>
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-teal-50 text-teal-800 text-[11px] font-semibold">
+                            <Clock className="w-3 h-3" />
+                            <span>{formatTimeRange(item.start_time, item.end_time)}</span>
+                          </span>
+                          <span className="px-2 py-0.5 rounded-md bg-teal-600/10 text-teal-800 text-[11px] font-bold">
+                            {formatHoursLabel(
+                              computeDurationMinutes(item.start_time, item.end_time)
+                            )}
+                          </span>
+                        </>
+                      )}
+                  </div>
                 )}
               </div>
 

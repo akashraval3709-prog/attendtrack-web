@@ -13,6 +13,8 @@ export interface TrackableItem {
   name: string;
   category: TrackableCategory;
   code_or_tag: string;
+  start_time?: string; // HH:MM 24h (e.g. "19:00")
+  end_time?: string; // HH:MM 24h (e.g. "20:30")
   is_active: boolean;
   created_at: string;
   updated_at: string;

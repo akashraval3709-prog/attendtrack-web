@@ -14,7 +14,9 @@ import {
   addDays,
   formatDateKey,
   formatDisplayDate,
+  formatHoursLabel,
   formatPercent,
+  formatTimeRange,
   generateMonthlyReport,
   generateWeeklyReport,
   type SectionSummary,
@@ -256,6 +258,9 @@ export function ReportsPage() {
                         {' • '}
                         Task <strong className="text-[#16A34A]">{row.taskPresent}P</strong>/
                         <strong className="text-[#DC2626]">{row.taskAbsent}A</strong>
+                        {row.taskLearnedMinutes > 0
+                          ? ` • ${formatHoursLabel(row.taskLearnedMinutes)}`
+                          : ''}
                       </span>
                     </div>
                   )}
@@ -310,7 +315,9 @@ function ReportSectionCard({
       <div className="flex items-center justify-between gap-2">
         <h3 className="font-bold text-base text-[#0F172A] truncate">{title}</h3>
         <span className="text-xs font-semibold text-[#475569] shrink-0">
-          Total: {summary.totalHeld}
+          {summary.totalLearnedMinutes > 0
+            ? `${formatHoursLabel(summary.totalLearnedMinutes)} learned • Total: ${summary.totalHeld}`
+            : `Total: ${summary.totalHeld}`}
         </span>
       </div>
 
@@ -339,9 +346,17 @@ function ReportSectionCard({
               className="rounded-xl bg-slate-50/80 border border-slate-100 p-2.5 space-y-1.5"
             >
               <div className="flex items-center justify-between gap-2 text-sm">
-                <span className="font-semibold text-[#0F172A] truncate flex-1 min-w-0">
-                  {stat.item.name}
-                </span>
+                <div className="min-w-0 flex-1">
+                  <span className="font-semibold text-[#0F172A] truncate block">
+                    {stat.item.name}
+                  </span>
+                  {stat.durationMinutesPerDay > 0 && (
+                    <span className="text-[11px] text-teal-700 font-medium block truncate">
+                      {formatTimeRange(stat.item.start_time, stat.item.end_time)} •{' '}
+                      {formatHoursLabel(stat.totalLearnedMinutes)} learned
+                    </span>
+                  )}
+                </div>
                 <span className="text-xs shrink-0">
                   <strong className="text-[#16A34A]">
                     P:{stat.presentCount} ({formatPercent(stat.presentPercent)})

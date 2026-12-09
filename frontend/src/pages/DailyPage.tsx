@@ -6,22 +6,30 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  Clock,
+  Flame,
   GraduationCap,
   ListTodo,
+  Loader2,
   Minus,
   Palmtree,
   Plus,
+  Timer,
   XCircle,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import type { FixedTaskStatus, TrackableItem } from '../types';
 import {
   addDays,
+  computeDurationMinutes,
   computeSectionSummary,
   formatDisplayDate,
+  formatHoursLabel,
   formatPercent,
+  formatTimeRange,
   getDayName,
   isSundayDateKey,
+  sortFixedTasksBySchedule,
 } from '../utils/attendanceCalculator';
 
 type SectionFilter = 'ALL' | 'LECTURE' | 'FIXED_TASK';
@@ -65,27 +73,60 @@ export function DailyPage() {
     [trackables]
   );
   const activeFixedTasks = useMemo(
-    () => trackables.filter((t) => t.category === 'FIXED_TASK' && t.is_active),
+    () =>
+      sortFixedTasksBySchedule(
+        trackables.filter((t) => t.category === 'FIXED_TASK' && t.is_active)
+      ),
     [trackables]
+  );
+
+  const taskSummary = useMemo(
+    () => computeSectionSummary('FIXED_TASK', trackables, dailyLogs, user?.target_percent ?? 75),
+    [trackables, dailyLogs, user?.target_percent]
   );
 
   const statsMap = useMemo(() => {
     const target = user?.target_percent ?? 75;
     const lecSummary = computeSectionSummary('LECTURE', trackables, dailyLogs, target);
-    const taskSummary = computeSectionSummary('FIXED_TASK', trackables, dailyLogs, target);
     const map = new Map<
       number,
-      { presentPercent: number; presentCount: number; totalHeld: number }
+      {
+        presentPercent: number;
+        presentCount: number;
+        totalHeld: number;
+        currentStreak: number;
+        totalLearnedMinutes: number;
+      }
     >();
     for (const s of [...lecSummary.items, ...taskSummary.items]) {
       map.set(s.item.id, {
         presentPercent: s.presentPercent,
         presentCount: s.presentCount,
         totalHeld: s.totalHeld,
+        currentStreak: s.currentStreak,
+        totalLearnedMinutes: s.totalLearnedMinutes,
       });
     }
     return map;
-  }, [trackables, dailyLogs, user?.target_percent]);
+  }, [trackables, dailyLogs, taskSummary.items, user?.target_percent]);
+
+  const fixedDayHours = useMemo(() => {
+    let scheduledMinutes = 0;
+    let learnedMinutes = 0;
+    let doneCount = 0;
+    for (const task of activeFixedTasks) {
+      const mins = computeDurationMinutes(task.start_time, task.end_time);
+      scheduledMinutes += mins;
+      if (!effectiveIsHoliday) {
+        const entry = entries[String(task.id)];
+        if (entry && !entry.is_item_holiday && entry.present_count > 0) {
+          doneCount += 1;
+          learnedMinutes += mins;
+        }
+      }
+    }
+    return { scheduledMinutes, learnedMinutes, doneCount };
+  }, [activeFixedTasks, entries, effectiveIsHoliday]);
 
   const dayTotals = useMemo(() => {
     if (effectiveIsHoliday) {
@@ -108,10 +149,12 @@ export function DailyPage() {
 
   if (isLoadingData && trackables.length === 0) {
     return (
-      <div className="space-y-4">
-        <div className="h-32 rounded-2xl bg-white animate-pulse border border-slate-200/70" />
-        <div className="h-20 rounded-2xl bg-white animate-pulse border border-slate-200/70" />
-        <div className="h-36 rounded-2xl bg-white animate-pulse border border-slate-200/70" />
+      <div className="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-6 text-center space-y-2.5">
+        <Loader2 className="w-6 h-6 animate-spin text-[#4F46E5] mx-auto" />
+        <p className="font-semibold text-sm text-[#0F172A]">Syncing your subjects &amp; tasks...</p>
+        <p className="text-xs text-[#475569]">
+          First load after idle may take ~30s while the cloud server wakes up.
+        </p>
       </div>
     );
   }
@@ -439,11 +482,44 @@ export function DailyPage() {
               <div className="min-w-0">
                 <h3 className="font-bold text-base text-[#0F172A] truncate">Fixed Tasks</h3>
                 <p className="text-xs text-[#475569] truncate">
-                  Learning tracker, CMAT &amp; daily fixed tasks
+                  Tick mark tasks learned today to build consistency
                 </p>
               </div>
             </div>
+            {activeFixedTasks.length > 0 && !effectiveIsHoliday && (
+              <span className="px-2.5 py-1 rounded-full bg-teal-50 text-teal-800 border border-teal-200 text-xs font-bold shrink-0">
+                {fixedDayHours.doneCount}/{activeFixedTasks.length} ticked
+              </span>
+            )}
           </div>
+
+          {activeFixedTasks.length > 0 && (
+            <div className="rounded-2xl bg-teal-50/80 border border-teal-200/80 p-3.5 grid grid-cols-2 gap-2.5">
+              <div className="min-w-0">
+                <p className="text-[11px] font-semibold text-teal-800 flex items-center gap-1">
+                  <Timer className="w-3.5 h-3.5 shrink-0" />
+                  <span className="truncate">Today&apos;s Learning</span>
+                </p>
+                <p className="text-sm sm:text-base font-extrabold text-teal-950 mt-0.5 truncate">
+                  {fixedDayHours.scheduledMinutes > 0
+                    ? `${formatHoursLabel(fixedDayHours.learnedMinutes)} / ${formatHoursLabel(
+                        fixedDayHours.scheduledMinutes
+                      )}`
+                    : `${fixedDayHours.doneCount}/${activeFixedTasks.length} completed`}
+                </p>
+              </div>
+              <div className="min-w-0 text-right">
+                <p className="text-[11px] font-semibold text-teal-800 truncate">
+                  Total Learned Overall
+                </p>
+                <p className="text-sm sm:text-base font-extrabold text-teal-950 mt-0.5 truncate">
+                  {taskSummary.totalLearnedMinutes > 0
+                    ? formatHoursLabel(taskSummary.totalLearnedMinutes)
+                    : `${formatPercent(taskSummary.presentPercent)} (${taskSummary.presentCount}/${taskSummary.totalHeld})`}
+                </p>
+              </div>
+            </div>
+          )}
 
           {activeFixedTasks.length === 0 ? (
             <div className="bg-white rounded-2xl border border-dashed border-slate-300 p-5 text-center space-y-2.5">
@@ -558,13 +634,30 @@ function FixedTaskRowCard({
   status: FixedTaskStatus;
   isWholeDayHoliday: boolean;
   isSunday: boolean;
-  stat: { presentPercent: number; presentCount: number; totalHeld: number } | undefined;
+  stat:
+    | {
+        presentPercent: number;
+        presentCount: number;
+        totalHeld: number;
+        currentStreak: number;
+        totalLearnedMinutes: number;
+      }
+    | undefined;
   onSelect: (next: FixedTaskStatus) => void;
 }) {
+  const durationMins = computeDurationMinutes(task.start_time, task.end_time);
+  const timeRangeLabel = formatTimeRange(task.start_time, task.end_time);
+
   return (
-    <div className="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-4 space-y-3">
+    <div
+      className={`bg-white rounded-2xl shadow-sm border p-4 space-y-3 transition ${
+        status === 'PRESENT'
+          ? 'border-green-300 ring-1 ring-green-100'
+          : 'border-slate-200/80'
+      }`}
+    >
       <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 space-y-1.5">
           <div className="flex items-center flex-wrap gap-1.5">
             <h4 className="font-bold text-base text-[#0F172A] break-words">{task.name}</h4>
             {task.code_or_tag && (
@@ -573,11 +666,37 @@ function FixedTaskRowCard({
               </span>
             )}
           </div>
-          <p className="text-xs text-[#475569] mt-1">
-            {stat && stat.totalHeld > 0
-              ? `Done ${formatPercent(stat.presentPercent)} (${stat.presentCount}/${stat.totalHeld})`
-              : 'Not logged yet'}
-          </p>
+
+          {durationMins > 0 && (
+            <div className="flex items-center flex-wrap gap-1.5">
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-teal-50 text-teal-800 text-xs font-semibold">
+                <Clock className="w-3 h-3 shrink-0" />
+                <span>{timeRangeLabel}</span>
+              </span>
+              <span className="px-2 py-0.5 rounded-md bg-teal-600 text-white text-xs font-bold">
+                {formatHoursLabel(durationMins)}
+              </span>
+            </div>
+          )}
+
+          <div className="flex items-center flex-wrap gap-1.5 text-xs">
+            <span className="text-[#475569] font-medium">
+              {stat && stat.totalHeld > 0
+                ? `Consistency ${formatPercent(stat.presentPercent)} (${stat.presentCount}/${stat.totalHeld})`
+                : 'Not logged yet'}
+            </span>
+            {stat && stat.currentStreak > 0 && (
+              <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-md bg-orange-50 text-orange-700 font-bold">
+                <Flame className="w-3 h-3" />
+                <span>{stat.currentStreak}d streak</span>
+              </span>
+            )}
+            {stat && stat.totalLearnedMinutes > 0 && (
+              <span className="px-2 py-0.5 rounded-md bg-indigo-50 text-[#4F46E5] font-semibold">
+                {formatHoursLabel(stat.totalLearnedMinutes)} total
+              </span>
+            )}
+          </div>
         </div>
       </div>
 
@@ -597,7 +716,7 @@ function FixedTaskRowCard({
             }`}
           >
             <CheckCircle2 className="w-4 h-4 shrink-0" />
-            <span className="truncate">Present</span>
+            <span className="truncate">{status === 'PRESENT' ? 'Learned ✓' : 'Learned'}</span>
           </button>
           <button
             type="button"
@@ -609,7 +728,7 @@ function FixedTaskRowCard({
             }`}
           >
             <XCircle className="w-4 h-4 shrink-0" />
-            <span className="truncate">Absent</span>
+            <span className="truncate">Missed</span>
           </button>
           <button
             type="button"

@@ -140,16 +140,38 @@ export const api = {
     return apiFetch<TrackableItem[]>('/api/trackables');
   },
 
-  createTrackable(name: string, category: TrackableCategory, codeOrTag: string) {
+  health() {
+    return apiFetch<{ status: string }>('/api/health', {}, false);
+  },
+
+  createTrackable(
+    name: string,
+    category: TrackableCategory,
+    codeOrTag: string,
+    startTime = '',
+    endTime = ''
+  ) {
     return apiFetch<TrackableItem>('/api/trackables', {
       method: 'POST',
-      body: JSON.stringify({ name, category, code_or_tag: codeOrTag }),
+      body: JSON.stringify({
+        name,
+        category,
+        code_or_tag: codeOrTag,
+        start_time: startTime,
+        end_time: endTime,
+      }),
     });
   },
 
   updateTrackable(
     id: number,
-    payload: { name?: string; code_or_tag?: string; is_active?: boolean }
+    payload: {
+      name?: string;
+      code_or_tag?: string;
+      start_time?: string;
+      end_time?: string;
+      is_active?: boolean;
+    }
   ) {
     return apiFetch<TrackableItem>(`/api/trackables/${id}`, {
       method: 'PATCH',

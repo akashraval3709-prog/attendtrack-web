@@ -1,12 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import type { DailyLog, TrackableItem } from '../types';
 import {
+  computeDurationMinutes,
   computeSectionSummary,
   computeTargetMargins,
+  formatHoursLabel,
+  formatTime12h,
+  formatTimeRange,
   generateMonthlyReport,
   generateWeeklyReport,
   isEffectiveHolidayLog,
   isSundayDateKey,
+  sortFixedTasksBySchedule,
 } from './attendanceCalculator';
 
 const mathSubject: TrackableItem = {
@@ -243,5 +248,113 @@ describe('attendanceCalculator', () => {
     expect(computeTargetMargins(2, 2, 75)).toEqual({ neededForTarget: 4, canBunkCount: 0 });
     expect(computeTargetMargins(2, 1, 80)).toEqual({ neededForTarget: 2, canBunkCount: 0 });
     expect(computeTargetMargins(8, 0, 75)).toEqual({ neededForTarget: 0, canBunkCount: 2 });
+  });
+
+  it('computes fixed task duration hours, schedule sorting, streaks, and total learned hours', () => {
+    expect(computeDurationMinutes('19:00', '20:30')).toBe(90);
+    expect(computeDurationMinutes('20:30', '19:00')).toBe(0);
+    expect(formatHoursLabel(90)).toBe('1.5 hr');
+    expect(formatHoursLabel(60)).toBe('1 hr');
+    expect(formatTime12h('19:00')).toBe('7:00 PM');
+    expect(formatTimeRange('07:00', '08:30')).toBe('7:00 AM – 8:30 AM');
+
+    const eveningTask: TrackableItem = {
+      ...cmatTask,
+      id: 11,
+      name: 'Learning Tracker',
+      start_time: '19:00',
+      end_time: '20:30',
+    };
+    const morningTask: TrackableItem = {
+      ...cmatTask,
+      id: 12,
+      name: 'Morning Revision',
+      start_time: '07:00',
+      end_time: '08:00',
+    };
+    const untimedTask: TrackableItem = { ...cmatTask, id: 13, name: 'Untimed' };
+
+    const sorted = sortFixedTasksBySchedule([untimedTask, eveningTask, morningTask]);
+    expect(sorted.map((t) => t.id)).toEqual([12, 11, 13]);
+
+    const logs: DailyLog[] = [
+      {
+        date_key: '2026-12-01',
+        day_of_week: 'Tuesday',
+        is_holiday: false,
+        holiday_reason: '',
+        updated_at: '',
+        entries: {
+          '11': {
+            item_id: '11',
+            item_name: 'Learning Tracker',
+            category: 'FIXED_TASK',
+            present_count: 1,
+            absent_count: 0,
+            is_item_holiday: false,
+          },
+          '12': {
+            item_id: '12',
+            item_name: 'Morning Revision',
+            category: 'FIXED_TASK',
+            present_count: 1,
+            absent_count: 0,
+            is_item_holiday: false,
+          },
+        },
+      },
+      {
+        date_key: '2026-12-02',
+        day_of_week: 'Wednesday',
+        is_holiday: true,
+        holiday_reason: 'Holiday',
+        updated_at: '',
+        entries: {},
+      },
+      {
+        date_key: '2026-12-03',
+        day_of_week: 'Thursday',
+        is_holiday: false,
+        holiday_reason: '',
+        updated_at: '',
+        entries: {
+          '11': {
+            item_id: '11',
+            item_name: 'Learning Tracker',
+            category: 'FIXED_TASK',
+            present_count: 1,
+            absent_count: 0,
+            is_item_holiday: false,
+          },
+          '12': {
+            item_id: '12',
+            item_name: 'Morning Revision',
+            category: 'FIXED_TASK',
+            present_count: 0,
+            absent_count: 1,
+            is_item_holiday: false,
+          },
+        },
+      },
+    ];
+
+    const summary = computeSectionSummary(
+      'FIXED_TASK',
+      [eveningTask, morningTask],
+      logs,
+      75
+    );
+    expect(summary.totalScheduledMinutesPerDay).toBe(150);
+    expect(summary.totalLearnedMinutes).toBe(240); // 11: 2*90=180, 12: 1*60=60
+
+    const eveningStat = summary.items.find((s) => s.item.id === 11)!;
+    expect(eveningStat.currentStreak).toBe(2); // Holiday did not break streak
+    expect(eveningStat.bestStreak).toBe(2);
+    expect(eveningStat.totalLearnedMinutes).toBe(180);
+
+    const morningStat = summary.items.find((s) => s.item.id === 12)!;
+    expect(morningStat.currentStreak).toBe(0);
+    expect(morningStat.bestStreak).toBe(1);
+    expect(morningStat.totalLearnedMinutes).toBe(60);
   });
 });

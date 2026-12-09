@@ -1,9 +1,27 @@
 from datetime import datetime
+import re
 from typing import Literal
-from pydantic import BaseModel, EmailStr, Field, field_validator
+from pydantic import BaseModel, EmailStr, Field, field_validator, model_validator
 
 
 CategoryLiteral = Literal["LECTURE", "FIXED_TASK"]
+_HHMM_RE = re.compile(r"^(?:[01]\d|2[0-3]):[0-5]\d$")
+
+
+def _normalize_time_str(value: str | None) -> str:
+    if value is None:
+        return ""
+    cleaned = value.strip()
+    if not cleaned:
+        return ""
+    if not _HHMM_RE.match(cleaned):
+        raise ValueError("Time must be in HH:MM 24-hour format.")
+    return cleaned
+
+
+def _to_minutes(hhmm: str) -> int:
+    hh, mm = hhmm.split(":")
+    return int(hh) * 60 + int(mm)
 
 
 class SignUpRequest(BaseModel):
@@ -58,6 +76,8 @@ class TrackableCreateRequest(BaseModel):
     name: str = Field(..., min_length=1, max_length=80)
     category: CategoryLiteral
     code_or_tag: str = Field(default="", max_length=30)
+    start_time: str = Field(default="", max_length=5)
+    end_time: str = Field(default="", max_length=5)
 
     @field_validator("name")
     @classmethod
@@ -67,11 +87,38 @@ class TrackableCreateRequest(BaseModel):
             raise ValueError("Name cannot be empty")
         return cleaned
 
+    @field_validator("start_time", "end_time")
+    @classmethod
+    def validate_hhmm(cls, v: str) -> str:
+        return _normalize_time_str(v)
+
+    @model_validator(mode="after")
+    def validate_time_window(self) -> "TrackableCreateRequest":
+        if self.category != "FIXED_TASK":
+            self.start_time = ""
+            self.end_time = ""
+            return self
+        if bool(self.start_time) != bool(self.end_time):
+            raise ValueError("Provide both start_time and end_time, or leave both empty.")
+        if self.start_time and self.end_time:
+            if _to_minutes(self.end_time) <= _to_minutes(self.start_time):
+                raise ValueError("End time must be after start time.")
+        return self
+
 
 class TrackableUpdateRequest(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=80)
     code_or_tag: str | None = Field(default=None, max_length=30)
+    start_time: str | None = Field(default=None, max_length=5)
+    end_time: str | None = Field(default=None, max_length=5)
     is_active: bool | None = None
+
+    @field_validator("start_time", "end_time")
+    @classmethod
+    def validate_optional_hhmm(cls, v: str | None) -> str | None:
+        if v is None:
+            return None
+        return _normalize_time_str(v)
 
 
 class TrackableResponse(BaseModel):
@@ -79,6 +126,8 @@ class TrackableResponse(BaseModel):
     name: str
     category: CategoryLiteral
     code_or_tag: str
+    start_time: str
+    end_time: str
     is_active: bool
     created_at: datetime
     updated_at: datetime

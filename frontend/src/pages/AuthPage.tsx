@@ -22,6 +22,13 @@ export function AuthPage() {
   const [info, setInfo] = useState<string | null>(null);
 
   useEffect(() => {
+    // Pre-warm Render server silently while user fills login/signup form
+    if (navigator.onLine) {
+      void api.health().catch(() => {});
+    }
+  }, []);
+
+  useEffect(() => {
     if (!busy) {
       setSlowWakeup(false);
       return;

@@ -10,6 +10,10 @@ export interface ItemStats {
   absentPercent: number;
   neededForTarget: number;
   canBunkCount: number;
+  currentStreak: number;
+  bestStreak: number;
+  durationMinutesPerDay: number;
+  totalLearnedMinutes: number;
 }
 
 export interface SectionSummary {
@@ -20,7 +24,59 @@ export interface SectionSummary {
   totalHeld: number;
   presentPercent: number;
   absentPercent: number;
+  totalScheduledMinutesPerDay: number;
+  totalLearnedMinutes: number;
   items: ItemStats[];
+}
+
+const TIME_HHMM_RE = /^([01]\d|2[0-3]):([0-5]\d)$/;
+
+export function parseTimeToMinutes(timeStr?: string): number | null {
+  if (!timeStr) return null;
+  const match = TIME_HHMM_RE.exec(timeStr.trim());
+  if (!match) return null;
+  return Number(match[1]) * 60 + Number(match[2]);
+}
+
+export function computeDurationMinutes(startTime?: string, endTime?: string): number {
+  const start = parseTimeToMinutes(startTime);
+  const end = parseTimeToMinutes(endTime);
+  if (start === null || end === null || end <= start) return 0;
+  return end - start;
+}
+
+export function formatHoursLabel(minutes: number): string {
+  if (minutes <= 0) return '0 hr';
+  const hrs = Number((minutes / 60).toFixed(2));
+  return `${hrs} hr`;
+}
+
+export function formatTime12h(timeStr?: string): string {
+  const mins = parseTimeToMinutes(timeStr);
+  if (mins === null) return '';
+  const h24 = Math.floor(mins / 60);
+  const mm = String(mins % 60).padStart(2, '0');
+  const period = h24 >= 12 ? 'PM' : 'AM';
+  const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+  return `${h12}:${mm} ${period}`;
+}
+
+export function formatTimeRange(startTime?: string, endTime?: string): string {
+  const s = formatTime12h(startTime);
+  const e = formatTime12h(endTime);
+  if (!s || !e) return '';
+  return `${s} – ${e}`;
+}
+
+export function sortFixedTasksBySchedule(items: TrackableItem[]): TrackableItem[] {
+  return [...items].sort((a, b) => {
+    const aMin = parseTimeToMinutes(a.start_time);
+    const bMin = parseTimeToMinutes(b.start_time);
+    if (aMin !== null && bMin !== null && aMin !== bMin) return aMin - bMin;
+    if (aMin !== null && bMin === null) return -1;
+    if (aMin === null && bMin !== null) return 1;
+    return a.id - b.id;
+  });
 }
 
 export interface DailyReportItemDetail {
@@ -42,6 +98,7 @@ export interface DailyReportRow {
   lectureAbsent: number;
   taskPresent: number;
   taskAbsent: number;
+  taskLearnedMinutes: number;
   itemDetails: DailyReportItemDetail[];
 }
 
@@ -241,13 +298,17 @@ export function computeSectionSummary(
     }
   }
 
+  const sortedLogs = [...logs].sort((a, b) => a.date_key.localeCompare(b.date_key));
+
   const itemStatsList: ItemStats[] = [];
   for (const [key, item] of itemMap.entries()) {
     let present = 0;
     let absent = 0;
     let holidayDays = 0;
+    let currentStreak = 0;
+    let bestStreak = 0;
 
-    for (const log of logs) {
+    for (const log of sortedLogs) {
       if (log.is_holiday) {
         holidayDays += 1;
         continue;
@@ -257,8 +318,16 @@ export function computeSectionSummary(
       if (entry.is_item_holiday) {
         holidayDays += 1;
       } else {
-        present += Math.max(0, entry.present_count);
-        absent += Math.max(0, entry.absent_count);
+        const p = Math.max(0, entry.present_count);
+        const a = Math.max(0, entry.absent_count);
+        present += p;
+        absent += a;
+        if (p > 0 && a === 0) {
+          currentStreak += 1;
+          if (currentStreak > bestStreak) bestStreak = currentStreak;
+        } else if (a > 0) {
+          currentStreak = 0;
+        }
       }
     }
 
@@ -270,6 +339,11 @@ export function computeSectionSummary(
       absent,
       targetPercent
     );
+    const durationMinutesPerDay =
+      category === 'FIXED_TASK'
+        ? computeDurationMinutes(item.start_time, item.end_time)
+        : 0;
+    const totalLearnedMinutes = present * durationMinutesPerDay;
 
     itemStatsList.push({
       item,
@@ -281,12 +355,20 @@ export function computeSectionSummary(
       absentPercent,
       neededForTarget,
       canBunkCount,
+      currentStreak,
+      bestStreak,
+      durationMinutesPerDay,
+      totalLearnedMinutes,
     });
   }
 
   const totalPresent = itemStatsList.reduce((acc, s) => acc + s.presentCount, 0);
   const totalAbsent = itemStatsList.reduce((acc, s) => acc + s.absentCount, 0);
   const totalHolidayMarks = itemStatsList.reduce((acc, s) => acc + s.holidayDays, 0);
+  const totalScheduledMinutesPerDay = itemStatsList
+    .filter((s) => s.item.is_active)
+    .reduce((acc, s) => acc + s.durationMinutesPerDay, 0);
+  const totalLearnedMinutes = itemStatsList.reduce((acc, s) => acc + s.totalLearnedMinutes, 0);
   const totalHeld = totalPresent + totalAbsent;
 
   return {
@@ -297,6 +379,8 @@ export function computeSectionSummary(
     totalHeld,
     presentPercent: totalHeld === 0 ? 0 : (totalPresent * 100) / totalHeld,
     absentPercent: totalHeld === 0 ? 0 : (totalAbsent * 100) / totalHeld,
+    totalScheduledMinutesPerDay,
+    totalLearnedMinutes,
     items: itemStatsList,
   };
 }
@@ -370,6 +454,16 @@ export function generatePeriodReport(
     targetPercent
   );
 
+  const itemDurationMap = new Map<string, number>();
+  for (const item of items) {
+    if (item.category === 'FIXED_TASK') {
+      itemDurationMap.set(
+        String(item.id),
+        computeDurationMinutes(item.start_time, item.end_time)
+      );
+    }
+  }
+
   const holidayDays = effectiveLogs.filter((l) => l.is_holiday).length;
 
   const dailyRows: DailyReportRow[] = effectiveLogs.map((log) => {
@@ -377,6 +471,7 @@ export function generatePeriodReport(
     let lecA = 0;
     let taskP = 0;
     let taskA = 0;
+    let taskLearnedMinutes = 0;
     if (!log.is_holiday) {
       for (const entry of Object.values(log.entries)) {
         if (entry.is_item_holiday) continue;
@@ -384,8 +479,12 @@ export function generatePeriodReport(
           lecP += Math.max(0, entry.present_count);
           lecA += Math.max(0, entry.absent_count);
         } else {
-          taskP += Math.max(0, entry.present_count);
+          const p = Math.max(0, entry.present_count);
+          taskP += p;
           taskA += Math.max(0, entry.absent_count);
+          if (p > 0) {
+            taskLearnedMinutes += itemDurationMap.get(entry.item_id) ?? 0;
+          }
         }
       }
     }
@@ -400,6 +499,7 @@ export function generatePeriodReport(
       lectureAbsent: lecA,
       taskPresent: taskP,
       taskAbsent: taskA,
+      taskLearnedMinutes,
       itemDetails: log.is_holiday ? [] : buildEntryDetails(log.entries),
     };
   });

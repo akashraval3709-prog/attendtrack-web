@@ -49,6 +49,8 @@ class Trackable(Base):
         nullable=False,
     )
     code_or_tag: Mapped[str] = mapped_column(String(30), nullable=False, default="")
+    start_time: Mapped[str] = mapped_column(String(5), nullable=False, default="")
+    end_time: Mapped[str] = mapped_column(String(5), nullable=False, default="")
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=utc_now)
     updated_at: Mapped[datetime] = mapped_column(

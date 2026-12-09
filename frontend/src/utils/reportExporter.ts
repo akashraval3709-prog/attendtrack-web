@@ -1,22 +1,32 @@
 import { jsPDF } from 'jspdf';
 import {
   formatDisplayDate,
+  formatHoursLabel,
   formatPercent,
+  formatTimeRange,
   type PeriodReport,
   type SectionSummary,
 } from './attendanceCalculator';
 
 function appendSectionLines(lines: string[], heading: string, summary: SectionSummary): void {
   lines.push(`*${heading}*`);
+  const hoursSuffix =
+    summary.totalLearnedMinutes > 0
+      ? ` | Learned: ${formatHoursLabel(summary.totalLearnedMinutes)}`
+      : '';
   lines.push(
-    `Overall: Present ${summary.presentCount} (${formatPercent(summary.presentPercent)}) | Absent ${summary.absentCount} (${formatPercent(summary.absentPercent)})`
+    `Overall: Present ${summary.presentCount} (${formatPercent(summary.presentPercent)}) | Absent ${summary.absentCount} (${formatPercent(summary.absentPercent)})${hoursSuffix}`
   );
   if (summary.items.length === 0) {
     lines.push('- No items recorded.');
   } else {
     for (const s of summary.items) {
+      const timeInfo =
+        s.durationMinutesPerDay > 0
+          ? ` [${formatTimeRange(s.item.start_time, s.item.end_time)}, ${formatHoursLabel(s.totalLearnedMinutes)}]`
+          : '';
       lines.push(
-        `- ${s.item.name}: P=${s.presentCount} (${formatPercent(s.presentPercent)}), A=${s.absentCount} (${formatPercent(s.absentPercent)}), Holidays=${s.holidayDays}`
+        `- ${s.item.name}${timeInfo}: P=${s.presentCount} (${formatPercent(s.presentPercent)}), A=${s.absentCount} (${formatPercent(s.absentPercent)}), Holidays=${s.holidayDays}`
       );
     }
   }
@@ -189,8 +199,12 @@ export function downloadPdfReport(
       for (const s of summary.items) {
         ensureSpace(18);
         doc.setTextColor(15, 23, 42);
+        const learnedText =
+          s.totalLearnedMinutes > 0
+            ? ` | ${formatHoursLabel(s.totalLearnedMinutes)}`
+            : '';
         doc.text(
-          `${s.item.name} — P: ${s.presentCount} (${formatPercent(s.presentPercent)}) | A: ${s.absentCount} (${formatPercent(s.absentPercent)}) | H: ${s.holidayDays}`,
+          `${s.item.name} — P: ${s.presentCount} (${formatPercent(s.presentPercent)}) | A: ${s.absentCount} (${formatPercent(s.absentPercent)}) | H: ${s.holidayDays}${learnedText}`,
           margin + 8,
           y
         );
