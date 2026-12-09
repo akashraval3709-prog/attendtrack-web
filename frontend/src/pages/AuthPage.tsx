@@ -135,7 +135,7 @@ export function AuthPage() {
                   required
                   value={displayName}
                   onChange={(e) => setDisplayName(e.target.value)}
-                  placeholder="e.g., Devid"
+                  placeholder="e.g., Akash"
                   className="w-full min-h-[44px] rounded-xl border border-slate-200 px-3.5 py-2.5 text-base text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#4F46E5]"
                 />
               </div>
