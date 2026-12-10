@@ -14,7 +14,7 @@ export function ApkDownloadCard({ compact = false }: { compact?: boolean }) {
               Install AttendTrack Android App (.apk)
             </h3>
             <span className="px-2 py-0.5 rounded-full bg-green-100 text-[#16A34A] text-[10px] font-bold">
-              v1.0.0
+              v1.0.1
             </span>
           </div>
           <p className="text-xs text-[#475569] mt-0.5 leading-relaxed">

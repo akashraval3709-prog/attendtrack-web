@@ -34,9 +34,9 @@ class Settings:
         self.allow_dev_reset_code: bool = (
             os.getenv("ALLOW_DEV_RESET_CODE", "true").lower() == "true"
         )
-        self.app_latest_version_code: int = int(os.getenv("APP_LATEST_VERSION_CODE", "1"))
-        self.app_min_version_code: int = int(os.getenv("APP_MIN_VERSION_CODE", "1"))
-        self.app_latest_version_name: str = os.getenv("APP_LATEST_VERSION_NAME", "1.0.0")
+        self.app_latest_version_code: int = int(os.getenv("APP_LATEST_VERSION_CODE", "2"))
+        self.app_min_version_code: int = int(os.getenv("APP_MIN_VERSION_CODE", "2"))
+        self.app_latest_version_name: str = os.getenv("APP_LATEST_VERSION_NAME", "1.0.1")
         self.app_force_update: bool = (
             os.getenv("APP_FORCE_UPDATE", "true").lower() == "true"
         )
@@ -45,7 +45,7 @@ class Settings:
         )
         self.app_release_notes: str = os.getenv(
             "APP_RELEASE_NOTES",
-            "Offline daily attendance alarm, custom notification sounds, and automatic updates.",
+            "New blue-and-white AttendTrack app icon + full-screen in-app auto-updater.",
         )
 
     def should_use_ssl(self) -> bool:
