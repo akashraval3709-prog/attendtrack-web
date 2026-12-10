@@ -21,6 +21,10 @@ object NotificationHelper {
         "chime" to R.raw.chime,
         "alert" to R.raw.alert,
         "soft" to R.raw.soft,
+        "twinkle" to R.raw.twinkle,
+        "splashes" to R.raw.splashes,
+        "ingenious" to R.raw.ingenious,
+        "granules" to R.raw.granules,
     )
 
     private var activePlayer: MediaPlayer? = null
@@ -57,6 +61,10 @@ object NotificationHelper {
             "chime" to "Attendance Reminder (Warm Chime)",
             "alert" to "Attendance Reminder (Loud Alert)",
             "soft" to "Attendance Reminder (Soft Tone)",
+            "twinkle" to "Attendance Reminder (Twinkle)",
+            "splashes" to "Attendance Reminder (Splashes)",
+            "ingenious" to "Attendance Reminder (Ingenious)",
+            "granules" to "Attendance Reminder (Granules)",
         )
 
         for ((id, label) in labels) {

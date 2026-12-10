@@ -51,7 +51,7 @@ object ReminderPrefs {
     }
 
     fun sanitizeSoundId(raw: String?): String = when (raw) {
-        "bell", "chime", "alert", "soft" -> raw
+        "bell", "chime", "alert", "soft", "twinkle", "splashes", "ingenious", "granules" -> raw
         else -> "bell"
     }
 

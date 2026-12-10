@@ -14,7 +14,7 @@ export function ApkDownloadCard({ compact = false }: { compact?: boolean }) {
               Install AttendTrack Android App (.apk)
             </h3>
             <span className="px-2 py-0.5 rounded-full bg-green-100 text-[#16A34A] text-[10px] font-bold">
-              v1.0.1
+              v1.0.2
             </span>
           </div>
           <p className="text-xs text-[#475569] mt-0.5 leading-relaxed">
@@ -32,7 +32,7 @@ export function ApkDownloadCard({ compact = false }: { compact?: boolean }) {
           </div>
           <div className="rounded-xl bg-white/90 border border-slate-200/80 px-2.5 py-2 flex items-center gap-1.5">
             <Volume2 className="w-3.5 h-3.5 text-teal-600 shrink-0" />
-            <span className="truncate">4 Custom Sounds</span>
+            <span className="truncate">8 Custom Sounds</span>
           </div>
         </div>
       )}

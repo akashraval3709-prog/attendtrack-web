@@ -24,6 +24,10 @@ export const REMINDER_SOUNDS = [
   { id: 'chime', label: 'Warm Chime' },
   { id: 'alert', label: 'Loud Alert' },
   { id: 'soft', label: 'Soft Tone' },
+  { id: 'twinkle', label: 'Twinkle' },
+  { id: 'splashes', label: 'Splashes' },
+  { id: 'ingenious', label: 'Ingenious' },
+  { id: 'granules', label: 'Granules' },
 ] as const;
 
 export const APK_DOWNLOAD_URL = '/downloads/AttendTrack.apk';
