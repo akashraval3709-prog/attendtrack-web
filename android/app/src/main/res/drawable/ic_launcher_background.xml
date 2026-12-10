@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Clean white background matching the AttendTrack logo -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M0,0h108v108h-108z" />
+
+    <!-- Top-left dark navy curved wave -->
+    <path
+        android:fillColor="#0C3EA5"
+        android:pathData="M0,0 L42,0 C38,20 22,33 0,35 Z" />
+
+    <!-- Top-left bright royal blue inner curve -->
+    <path
+        android:fillColor="#1D76F0"
+        android:pathData="M0,0 L35,0 C31,16 17,27 0,29 Z" />
+
+    <!-- Bottom-right dark navy curved wave -->
+    <path
+        android:fillColor="#0C3EA5"
+        android:pathData="M108,108 L66,108 C70,88 86,75 108,73 Z" />
+
+    <!-- Bottom-right bright royal blue inner curve -->
+    <path
+        android:fillColor="#1D76F0"
+        android:pathData="M108,108 L73,108 C77,92 91,81 108,79 Z" />
+</vector>
