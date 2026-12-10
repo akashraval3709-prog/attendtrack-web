@@ -48,8 +48,9 @@ export function ApkDownloadCard({ compact = false }: { compact?: boolean }) {
 
       <p className="text-[11px] text-[#475569] leading-relaxed">
         After download, open <strong>AttendTrack.apk</strong> and allow{' '}
-        <em>&ldquo;Install unknown apps&rdquo;</em> if prompted. Future updates appear automatically
-        inside the app.
+        <em>&ldquo;Install unknown apps&rdquo;</em> if prompted. If Google Play Protect shows a
+        warning, tap <strong>Install anyway</strong>. Future updates appear automatically inside the
+        app.
       </p>
     </div>
   );
