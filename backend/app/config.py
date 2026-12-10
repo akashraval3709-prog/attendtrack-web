@@ -29,10 +29,23 @@ class Settings:
         ]
         self.cors_origin_regex: str = os.getenv(
             "CORS_ORIGIN_REGEX",
-            r"^https://([a-zA-Z0-9-]+\.)*(pages|workers)\.dev$|^https?://(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+|172\.(1[6-9]|2\d|3[0-1])\.\d+\.\d+)(:\d+)?$",
+            r"^https://([a-zA-Z0-9-]+\.)*(pages|workers)\.dev$|^https://appassets\.androidplatform\.net$|^https?://(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+|172\.(1[6-9]|2\d|3[0-1])\.\d+\.\d+)(:\d+)?$",
         )
         self.allow_dev_reset_code: bool = (
             os.getenv("ALLOW_DEV_RESET_CODE", "true").lower() == "true"
+        )
+        self.app_latest_version_code: int = int(os.getenv("APP_LATEST_VERSION_CODE", "1"))
+        self.app_min_version_code: int = int(os.getenv("APP_MIN_VERSION_CODE", "1"))
+        self.app_latest_version_name: str = os.getenv("APP_LATEST_VERSION_NAME", "1.0.0")
+        self.app_force_update: bool = (
+            os.getenv("APP_FORCE_UPDATE", "true").lower() == "true"
+        )
+        self.app_apk_url: str = os.getenv(
+            "APP_APK_URL", "https://attendtrack-web.pages.dev/downloads/AttendTrack.apk"
+        )
+        self.app_release_notes: str = os.getenv(
+            "APP_RELEASE_NOTES",
+            "Offline daily attendance alarm, custom notification sounds, and automatic updates.",
         )
 
     def should_use_ssl(self) -> bool:

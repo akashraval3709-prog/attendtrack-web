@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import { CalendarCheck2, Eye, EyeOff, KeyRound } from 'lucide-react';
 import { api } from '../api/client';
+import { ApkDownloadCard } from '../components/ApkDownloadCard';
 import { useApp } from '../context/AppContext';
+import { isAndroidApp } from '../utils/nativeBridge';
 
 type AuthMode = 'LOGIN' | 'SIGNUP' | 'FORGOT';
 
@@ -269,6 +271,12 @@ export function AuthPage() {
             </button>
           </form>
         </div>
+
+        {!isAndroidApp() && (
+          <div className="mt-4">
+            <ApkDownloadCard />
+          </div>
+        )}
       </div>
     </div>
   );

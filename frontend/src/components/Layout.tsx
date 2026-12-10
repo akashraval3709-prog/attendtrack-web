@@ -2,14 +2,17 @@ import { useState } from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
 import {
   BarChart3,
+  BellRing,
   CalendarCheck2,
   CloudOff,
+  Download,
   FileSpreadsheet,
   ListChecks,
   RefreshCw,
   UserCircle2,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { isAndroidApp } from '../utils/nativeBridge';
 import { AccountModal } from './Modals';
 
 const NAV_ITEMS = [
@@ -111,6 +114,24 @@ export function Layout() {
                   <RefreshCw className={`w-4 h-4 ${isSyncing ? 'animate-spin text-[#4F46E5]' : ''}`} />
                 </button>
               )}
+              <button
+                type="button"
+                onClick={() => setAccountOpen(true)}
+                aria-label={isAndroidApp() ? 'Reminder settings' : 'Install Android App'}
+                className="min-h-[40px] px-2.5 rounded-xl bg-indigo-50 text-[#4F46E5] text-xs font-semibold flex items-center gap-1 hover:bg-indigo-100"
+              >
+                {isAndroidApp() ? (
+                  <>
+                    <BellRing className="w-3.5 h-3.5 shrink-0" />
+                    <span className="hidden xs:inline">Alarm</span>
+                  </>
+                ) : (
+                  <>
+                    <Download className="w-3.5 h-3.5 shrink-0" />
+                    <span>APK</span>
+                  </>
+                )}
+              </button>
               <button
                 type="button"
                 onClick={() => setAccountOpen(true)}

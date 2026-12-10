@@ -9,3 +9,10 @@ frontend/.env.local
 *.tsbuildinfo
 *.log
 .DS_Store
+android/.gradle/
+android/.kotlin/
+android/build/
+android/app/build/
+android/local.properties
+android/attendtrack-release.jks
+android/app/src/main/assets/www/

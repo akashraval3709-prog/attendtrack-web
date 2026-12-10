@@ -167,6 +167,11 @@ def test_multi_user_isolation_and_crud():
         )
         assert login_new.status_code == 200
 
+        ver = client.get("/api/app/version")
+        assert ver.status_code == 200
+        assert ver.json()["latest_version_code"] >= 1
+        assert "apk_url" in ver.json()
+
 
 def test_tidb_url_normalization_and_ssl(monkeypatch):
     from app.config import Settings

@@ -123,6 +123,19 @@ def health_check():
     return {"status": "ok", "service": "attendtrack-api"}
 
 
+@app.get("/api/app/version")
+def get_app_version():
+    current = get_settings()
+    return {
+        "latest_version_code": current.app_latest_version_code,
+        "min_version_code": current.app_min_version_code,
+        "latest_version_name": current.app_latest_version_name,
+        "force_update": current.app_force_update,
+        "apk_url": current.app_apk_url,
+        "release_notes": current.app_release_notes,
+    }
+
+
 @app.post("/api/auth/signup", response_model=AuthResponse, status_code=status.HTTP_201_CREATED)
 def signup(payload: SignUpRequest, db: Session = Depends(get_db)):
     normalized_email = payload.email.strip().lower()
